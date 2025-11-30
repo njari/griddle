@@ -25,7 +25,7 @@ struct tapgridApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            GridScreen()
         }
         .modelContainer(sharedModelContainer)
     }
