@@ -10,6 +10,7 @@ struct GridScreen: View {
     @State private var n: String = ""
     @State private var gridSize: GridSize? = nil
     @State private var selectedColor: Color = Color.pink.opacity(0.6)
+    @State private var zoomScale: CGFloat = 1.0
 
     var body: some View {
         VStack {
@@ -111,8 +112,31 @@ struct GridScreen: View {
                         .cornerRadius(8)
                 }
             }
-            // Display the custom grid view.
-            StitchGrid(rows: size.rows, cols: size.cols)
+            // Display the custom grid view with zoom capabilities.
+            StitchGrid(rows: size.rows, cols: size.cols, paintingColor: selectedColor)
+                .scaleEffect(zoomScale)
+                .gesture(
+                    MagnificationGesture()
+                        .onChanged { value in
+                            zoomScale = value
+                        }
+                        .onEnded { value in
+                            zoomScale = value
+                        }
+                )
+            // Button to zoom out so that the entire grid is visible.
+            Button(action: {
+                withAnimation {
+                    zoomScale = 0.5
+                }
+            }) {
+                Text("Zoom Out")
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .background(ColorConstants.createGridButtonColor)
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+            }
         }
     }
     
@@ -133,6 +157,7 @@ struct GridScreen: View {
         gridSize = nil
         m = ""
         n = ""
+        zoomScale = 1.0
     }
 }
 
