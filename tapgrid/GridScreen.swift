@@ -11,6 +11,8 @@ struct GridScreen: View {
     @State private var gridSize: GridSize? = nil
     @State private var selectedColor: Color = Color.pink.opacity(0.6)
     @State private var zoomScale: CGFloat = 1.0
+    // Move painted cells state to the parent view so that it can be saved.
+    @State private var paintedCells: [Int: Color] = [:]
 
     var body: some View {
         VStack {
@@ -60,7 +62,6 @@ struct GridScreen: View {
                             .strokeBorder(Color.gray, lineWidth: 1)
                     )
             }
-            
             VStack(alignment: .leading) {
                 Text("Number of Columns (n)")
                     .font(.headline)
@@ -72,7 +73,6 @@ struct GridScreen: View {
                             .strokeBorder(Color.gray, lineWidth: 1)
                     )
             }
-            
             Button(action: createGrid) {
                 Text("Create Grid")
                     .foregroundColor(.white)
@@ -82,7 +82,6 @@ struct GridScreen: View {
                     .cornerRadius(10)
             }
             .disabled(!isValidInput())
-            
             // Tip section
             VStack(alignment: .leading, spacing: 4) {
                 Text("Tip:")
@@ -112,30 +111,41 @@ struct GridScreen: View {
                         .cornerRadius(8)
                 }
             }
-            // Display the custom grid view with zoom capabilities.
-            StitchGrid(rows: size.rows, cols: size.cols, paintingColor: selectedColor)
-                .scaleEffect(zoomScale)
-                .gesture(
-                    MagnificationGesture()
-                        .onChanged { value in
-                            zoomScale = value
-                        }
-                        .onEnded { value in
-                            zoomScale = value
-                        }
-                )
-            // Button to zoom out so that the entire grid is visible.
-            Button(action: {
-                withAnimation {
-                    zoomScale = 0.5
+            // Display the grid with zoom, and a Save Project button.
+            VStack(spacing: 16) {
+                StitchGrid(rows: size.rows, cols: size.cols, selectedColor: $selectedColor, painted: $paintedCells)
+                    .scaleEffect(zoomScale)
+                    .gesture(
+                        MagnificationGesture()
+                            .onChanged { value in
+                                zoomScale = value
+                            }
+                            .onEnded { value in
+                                zoomScale = value
+                            }
+                    )
+                // Button to zoom out so that the entire grid is visible.
+                Button(action: {
+                    withAnimation {
+                        zoomScale = 0.5
+                    }
+                }) {
+                    Text("Zoom Out")
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .background(ColorConstants.createGridButtonColor)
+                        .foregroundColor(.white)
+                        .cornerRadius(8)
                 }
-            }) {
-                Text("Zoom Out")
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 12)
-                    .background(ColorConstants.createGridButtonColor)
-                    .foregroundColor(.white)
-                    .cornerRadius(8)
+                // Button to save the current grid configuration as a project.
+                Button(action: saveProject) {
+                    Text("Save Project")
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 12)
+                        .background(ColorConstants.createGridButtonColor)
+                        .foregroundColor(.white)
+                        .cornerRadius(8)
+                }
             }
         }
     }
@@ -150,6 +160,8 @@ struct GridScreen: View {
     private func createGrid() {
         if let rows = Int(m), let cols = Int(n), isValidInput() {
             gridSize = GridSize(rows: rows, cols: cols)
+            // Reset previously painted cells when creating a new grid.
+            paintedCells = [:]
         }
     }
     
@@ -158,28 +170,41 @@ struct GridScreen: View {
         m = ""
         n = ""
         zoomScale = 1.0
+        paintedCells = [:]
+    }
+    
+    private func saveProject() {
+        guard let grid = gridSize else { return }
+        // Convert paintedCells to a map of [Int: Project.ColorData]
+        let projectPaintedCells = paintedCells.mapValues { color in
+            Project.ColorData(color: color)
+        }
+        // Create a Project object (zoomScale is not saved per previous instructions)
+        let project = Project(rows: grid.rows, cols: grid.cols, paintedCells: projectPaintedCells)
+        if let jsonData = project.encodeToJSON() {
+            // For demonstration purposes, print the JSON string.
+            if let jsonString = String(data: jsonData, encoding: .utf8) {
+                print("Saved Project JSON: \(jsonString)")
+            }
+        }
     }
 }
 
 struct StitchGrid: View {
     let rows: Int
     let cols: Int
-    let paintingColor: Color
-    @State private var painted: Set<Int> = []
+    @Binding var selectedColor: Color
+    @Binding var painted: [Int: Color]
 
     var body: some View {
         let gridItems = Array(repeating: GridItem(.flexible(), spacing: 2), count: cols)
         return LazyVGrid(columns: gridItems, spacing: 2) {
             ForEach(0 ..< (rows * cols), id: \.self) { index in
                 Rectangle()
-                    .fill(painted.contains(index) ? paintingColor : Color.gray.opacity(0.3))
+                    .fill(painted[index] ?? Color.gray.opacity(0.3))
                     .frame(height: 40)
                     .onTapGesture {
-                        if painted.contains(index) {
-                            painted.remove(index)
-                        } else {
-                            painted.insert(index)
-                        }
+                        painted[index] = selectedColor
                     }
             }
         }
